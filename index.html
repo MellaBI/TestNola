@@ -154,7 +154,7 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;accent-color:var(--accent)}
   box-shadow:0 1px 0 var(--line),0 10px 24px -18px rgba(22,32,58,.45);
 }
 .face.back{transform:rotateY(180deg)}
-.face.solo{min-height:12rem}
+.face.solo::before,.face.solo::after,.face.solo .face-head{display:none}
 .face::before{content:"";position:absolute;left:0;right:0;top:3rem;bottom:0;
   background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(2rem - 1px),var(--rule-blue) calc(2rem - 1px),var(--rule-blue) 2rem);
 }
