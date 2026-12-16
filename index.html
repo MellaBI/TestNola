@@ -279,6 +279,36 @@ details.bulk summary{padding:.85rem 1.1rem;font-weight:600;cursor:pointer}
 .toast{background:var(--fg);color:var(--bg);padding:.6rem 1rem;border-radius:99px;font-size:.9rem;font-weight:500;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;max-width:100%}
 .toast.on{opacity:1;transform:none}
 
+/* game: words fly across like birds, typed answers shoot them down */
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;font-variant-numeric:tabular-nums}
+.hud b{color:var(--fg)}
+.lives{letter-spacing:.15em;color:var(--bad)}
+.lives .lost{color:var(--line)}
+.sky{position:relative;height:clamp(16rem,50vh,24rem);overflow:hidden;border:1px solid var(--line);border-radius:12px;
+  background:linear-gradient(to bottom,var(--accent-soft),var(--surface) 85%);transition:box-shadow .2s}
+.sky.hurt{box-shadow:inset 0 0 0 3px var(--bad)}
+.sky.paused::after{content:"Paused";position:absolute;inset:0;display:grid;place-items:center;font:600 1.4rem var(--font-card);color:var(--muted);background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.bird{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.3rem;will-change:transform;pointer-events:none}
+.bird svg{width:2.1rem;height:1.1rem;flex:none;color:var(--fg);transform-origin:50% 70%;animation:flap .32s ease-in-out infinite alternate}
+.bird:nth-child(2n) svg{animation-duration:.27s}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(-.55)}}
+.bird .w{text-align:center;background:var(--surface);border:1.5px solid var(--line);border-radius:99px;padding:.2rem .75rem;
+  font:600 1.15rem/1.35 var(--font-card);white-space:nowrap;box-shadow:0 6px 14px -10px rgba(22,32,58,.6)}
+.bird.danger .w{border-color:var(--bad)}
+.bird.hit .w{background:var(--good-soft);border-color:var(--good)}
+.bird.hit svg{animation:none}
+.bird.fall{transition:transform .9s cubic-bezier(.55,0,1,.6),opacity .9s;opacity:0}
+.burst{position:absolute;left:0;top:0;width:3.2rem;height:3.2rem;margin:-1.6rem 0 0 -1.6rem;border:3px solid var(--good);border-radius:50%;pointer-events:none;animation:burst .45s ease-out forwards}
+@keyframes burst{from{transform:scale(.2);opacity:1}to{transform:scale(1.7);opacity:0}}
+.wave-banner{position:absolute;inset:0;display:grid;place-items:center;font:600 1.8rem var(--font-card);color:var(--accent);pointer-events:none;animation:banner 1.6s ease-out forwards}
+@keyframes banner{0%{opacity:0;transform:scale(.9)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+.gun-row{display:flex;gap:.6rem}
+.gun-row .answer-input{flex:1;min-width:0}
+.answer-input.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.gamemsg{min-height:1.5em;font-size:.95rem;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.gamemsg.ok{color:var(--good)}.gamemsg.bad{color:var(--bad)}
+
 @media (max-width:600px){
   .add-grid{grid-template-columns:1fr}
   .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t t" "d d" "p a"}
@@ -288,6 +318,7 @@ details.bulk summary{padding:.85rem 1.1rem;font-weight:600;cursor:pointer}
 }
 @media (prefers-reduced-motion: reduce){
   .flip-inner,.minibar span,.toast{transition:none}
+  .bird svg,.answer-input.shake{animation:none}
 }
 </style>
 </head>
@@ -357,12 +388,14 @@ details.bulk summary{padding:.85rem 1.1rem;font-weight:600;cursor:pointer}
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" id="tab-study" data-tab="study" aria-selected="true" aria-controls="view-study">Study</button>
     <button class="tab" role="tab" id="tab-test" data-tab="test" aria-selected="false" aria-controls="view-test">Test</button>
+    <button class="tab" role="tab" id="tab-game" data-tab="game" aria-selected="false" aria-controls="view-game">Game</button>
     <button class="tab" role="tab" id="tab-cards" data-tab="cards" aria-selected="false" aria-controls="view-cards">Cards</button>
   </nav>
 
   <main>
     <section class="view" id="view-study" role="tabpanel" aria-labelledby="tab-study"><div id="studyBody"></div></section>
     <section class="view" id="view-test" role="tabpanel" aria-labelledby="tab-test" hidden><div id="testBody"></div></section>
+    <section class="view" id="view-game" role="tabpanel" aria-labelledby="tab-game" hidden><div id="gameBody"></div></section>
     <section class="view" id="view-cards" role="tabpanel" aria-labelledby="tab-cards" hidden>
       <div id="sampleNote"></div>
       <form class="panel add-form" id="addForm">
@@ -433,7 +466,7 @@ function sampleDeck(){
   return {id:uid(),name:'Chinese basics (example)',sample:true,
     cards:raw.map(function(r){return {id:uid(),t:r[0],p:r[1],d:r[2],lv:r[3],seen:r[3]?1:0,ok:r[3]?1:0,no:0,last:0}}),tests:[]};
 }
-function defaults(){return {dir:'tf',inclMastered:false,showPinyin:true,speak:true,studyN:20,testN:10,testMode:'type'}}
+function defaults(){return {dir:'tf',inclMastered:false,showPinyin:true,speak:true,studyN:20,testN:10,testMode:'type',gameSpeed:'normal'}}
 function freshState(){var d=sampleDeck();return {v:1,updatedAt:0,activeId:d.id,settings:defaults(),decks:[d]}}
 function normalizeState(s){
   var out={v:1,updatedAt:+s.updatedAt||0,settings:Object.assign(defaults(),s.settings||{}),decks:[]};
@@ -443,7 +476,7 @@ function normalizeState(s){
     out.decks.push({id:String(d.id),name:String(d.name||'Untitled deck'),sample:!!d.sample,
       cards:(d.cards||[]).filter(function(c){return c&&c.t!=null&&c.d!=null}).map(function(c){
         return {id:String(c.id||uid()),t:String(c.t),p:String(c.p||''),d:String(c.d),lv:Math.min(3,Math.max(0,+c.lv||0)),seen:+c.seen||0,ok:+c.ok||0,no:+c.no||0,last:+c.last||0}}),
-      tests:Array.isArray(d.tests)?d.tests.slice(-20):[]});
+      tests:Array.isArray(d.tests)?d.tests.slice(-20):[],best:+d.best||0});
   });
   if(!out.decks.length)out.decks.push({id:uid(),name:'My words',cards:[],tests:[]});
   out.activeId=out.decks.some(function(d){return d.id===s.activeId})?s.activeId:out.decks[0].id;
@@ -456,12 +489,12 @@ function loadLocal(){
 var legacy=loadLocal();
 var state=freshState();
 var tab='study';
-var study=null,test=null;
+var study=null,test=null,game=null,gameRAF=0;
 var editing=null,confirmCard=null,confirmAdmin=null,cardFilter='';
 
 function deck(){return state.decks.find(function(d){return d.id===state.activeId})||state.decks[0]}
 function cardById(id){return deck().cards.find(function(c){return c.id===id})}
-function resetSessions(){study=null;test=null;editing=null;confirmCard=null;confirmAdmin=null}
+function resetSessions(){stopGame();study=null;test=null;editing=null;confirmCard=null;confirmAdmin=null}
 
 /* ---------- accounts and saving (Supabase) ---------- */
 /* Sign-in is Supabase Auth (email and password). Each person's decks are one row in the nola_data table,
@@ -1086,6 +1119,190 @@ function renderTestResults(box){
     '<button class="btn'+(missed.length?'':' primary')+'" type="button" data-act="testHome">Done</button></div></div>';
 }
 
+
+/* ---------- game: word hunt ---------- */
+var SPEEDS={easy:{v:36,gap:3.4,max:3},normal:{v:52,gap:2.6,max:4},hard:{v:72,gap:1.9,max:5}};
+var WAVE_SIZE=8;
+var BIRD_SVG='<svg viewBox="0 0 42 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c6-6 13-6 19 6 6-12 13-12 19-6"/></svg>';
+
+function stopGame(){if(gameRAF)cancelAnimationFrame(gameRAF);gameRAF=0;game=null}
+function renderGame(){
+  var box=$('#gameBody'),d=deck(),s=state.settings;
+  if(game&&game.phase==='run')return;
+  if(game&&game.phase==='over')return renderGameOver(box);
+  if(!d.cards.length){box.innerHTML=emptyDeck();return}
+  var n=d.cards.filter(function(c){return usable(c,s.dir)}).length;
+  var sp=s.gameSpeed||'normal';
+  box.innerHTML=
+    '<div class="panel start"><h2>Word hunt</h2>'+
+    '<p class="lead">Words fly across the sky. Type the answer and press Enter to shoot one down. Every '+WAVE_SIZE+' hits starts a faster wave. Let three words get away and the game is over.</p>'+
+    '<div class="opts-grid">'+dirSelect('gameDir')+
+    '<label class="field"><span>Speed</span><select id="gameSpeed" data-set="gameSpeed">'+
+      ['easy','normal','hard'].map(function(k){return '<option value="'+k+'"'+(sp===k?' selected':'')+'>'+k.charAt(0).toUpperCase()+k.slice(1)+'</option>'}).join('')+
+    '</select></label></div>'+
+    pyCheck('gamePy')+speakCheck('gameSpeak')+
+    '<p class="muted">'+(n?'Best score in this deck: <b>'+(d.best||0)+'</b>':'No cards in this deck have pinyin yet. Add pinyin or switch the order.')+'</p>'+
+    '<div class="row-btns"><button class="btn primary big" type="button" data-act="startGame"'+(n?'':' disabled')+'>Start game</button></div></div>';
+}
+function hudHTML(){
+  var h='';for(var i=0;i<3;i++)h+=i<game.lives?'♥':'<span class="lost">♥</span>';
+  return '<span>Score <b>'+game.score+'</b></span><span>Wave <b>'+game.wave+'</b></span><span class="lives" aria-label="'+game.lives+(game.lives===1?' life':' lives')+' left">'+h+'</span>';
+}
+function updateHud(){var el=$('#gHud');if(el)el.innerHTML=hudHTML()}
+function gameMsg(t,cls){var el=$('#gameMsg');if(!el)return;el.textContent=t||'';el.className='gamemsg'+(cls?' '+cls:'')}
+function startGame(){
+  var d=deck(),s=state.settings;
+  if(!d.cards.some(function(c){return usable(c,s.dir)}))return;
+  stopGame();
+  game={phase:'run',dir:s.dir,sp:SPEEDS[s.gameSpeed]||SPEEDS.normal,birds:[],score:0,lives:3,hits:0,shots:0,wave:1,waveHits:0,
+    spawnIn:.4,last:0,lastLane:-1,escaped:[],promoted:{},paused:false,startBest:d.best||0};
+  $('#gameBody').innerHTML=
+    '<div class="session-head"><span class="hud" id="gHud"></span><button class="btn ghost small" type="button" data-act="endGame">End game</button></div>'+
+    '<div class="sky" id="sky"></div>'+
+    '<form class="answer-form" id="gunForm" autocomplete="off"><label class="label" for="gunInput">'+askLabel(game.dir)+'</label>'+
+    '<div class="gun-row"><input type="text" class="answer-input" id="gunInput" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">'+
+    '<button class="btn primary" type="submit">Shoot</button></div></form>'+
+    '<p class="gamemsg" id="gameMsg" aria-live="polite"></p>';
+  updateHud();waveBanner('Wave 1');
+  focusSoon($('#gunInput'));
+  gameRAF=requestAnimationFrame(gameLoop);
+}
+function waveBanner(t){var sky=$('#sky');if(!sky)return;var b=document.createElement('div');b.className='wave-banner';b.textContent=t;sky.appendChild(b);setTimeout(function(){b.remove()},1700)}
+function setGamePaused(p){
+  if(!game||game.phase!=='run')return;
+  game.paused=p;var sky=$('#sky');if(sky)sky.classList.toggle('paused',p);
+}
+function pickCard(){
+  var d=deck(),onSky={};
+  game.birds.forEach(function(b){onSky[b.id]=1;onSky['a:'+norm(sideOf(cardById(b.id)||{t:'',d:'',p:''},game.dir).a)]=1});
+  var pool=d.cards.filter(function(c){return usable(c,game.dir)&&!onSky[c.id]&&!onSky['a:'+norm(sideOf(c,game.dir).a)]});
+  if(!pool.length)return null;
+  pool=shuffle(pool.slice()).sort(function(a,b){return a.lv-b.lv});
+  /* mostly words you know less well, sometimes any word */
+  var top=Math.max(1,Math.ceil(pool.length*(Math.random()<.7?.5:1)));
+  return pool[Math.floor(Math.random()*top)];
+}
+function spawnBird(){
+  var sky=$('#sky');if(!sky)return;
+  var c=pickCard();if(!c)return;
+  var sd=sideOf(c,game.dir),txt=sd.p;
+  var el=document.createElement('div');el.className='bird';
+  el.innerHTML=BIRD_SVG+'<span class="w"'+(/[㐀-鿿]/.test(txt)?' lang="zh-Hans"':'')+'>'+esc(txt)+(sd.fsub?'<span class="py">'+esc(sd.fsub)+'</span>':'')+'</span>';
+  sky.appendChild(el);
+  var H=sky.clientHeight,bh=el.offsetHeight,lanes=Math.max(2,Math.floor((H-24)/(bh+14)));
+  var lane;do{lane=Math.floor(Math.random()*lanes)}while(lanes>1&&lane===game.lastLane);
+  game.lastLane=lane;
+  var y0=12+lane*((H-24-bh)/Math.max(1,lanes-1));
+  var v=game.sp.v*(1+.14*(game.wave-1))*(.85+Math.random()*.3);
+  var b={id:c.id,el:el,x:-el.offsetWidth,y0:y0,y:y0,v:v,t:Math.random()*6,dead:false};
+  el.style.transform='translate('+b.x+'px,'+y0+'px)';
+  game.birds.push(b);
+}
+function gameLoop(ts){
+  gameRAF=0;
+  if(!game||game.phase!=='run')return;
+  var sky=$('#sky');
+  if(!sky||$('#view-game').hidden||document.hidden)game.paused=game.paused||!sky;
+  var dt=game.last?Math.min(.05,(ts-game.last)/1000):0;game.last=ts;
+  if(!game.paused&&sky&&!$('#view-game').hidden&&!document.hidden){
+    var W=sky.clientWidth;
+    var maxBirds=Math.min(game.sp.max,1+Math.ceil(game.wave/1.5));
+    game.spawnIn-=dt;
+    if(game.spawnIn<=0){
+      if(game.birds.filter(function(b){return !b.dead}).length<maxBirds)spawnBird();
+      game.spawnIn=Math.max(.8,game.sp.gap*Math.pow(.9,game.wave-1))*(.8+Math.random()*.4);
+    }
+    game.birds.slice().forEach(function(b){
+      if(b.dead)return;
+      b.x+=b.v*dt;b.t+=dt;b.y=b.y0+Math.sin(b.t*2.2)*7;
+      b.el.style.transform='translate('+b.x.toFixed(1)+'px,'+b.y.toFixed(1)+'px)';
+      b.el.classList.toggle('danger',b.x+b.el.offsetWidth>W*.8);
+      if(b.x>W)birdEscaped(b);
+    });
+  }
+  if(game&&game.phase==='run')gameRAF=requestAnimationFrame(gameLoop);
+}
+function removeBird(b){game.birds=game.birds.filter(function(x){return x!==b})}
+function birdEscaped(b){
+  b.dead=true;b.el.remove();removeBird(b);
+  var c=cardById(b.id);
+  if(c){applyResult(c,false);var sd=sideOf(c,game.dir);gameMsg('Got away: '+sd.p+' → '+sd.a,'bad')}
+  if(game.escaped.indexOf(b.id)<0)game.escaped.push(b.id);
+  game.lives--;updateHud();persist();renderProgress();
+  var sky=$('#sky');if(sky){sky.classList.add('hurt');setTimeout(function(){sky.classList.remove('hurt')},300)}
+  if(game.lives<=0)endGame();
+}
+function shoot(){
+  if(!game||game.phase!=='run')return;
+  var inp=$('#gunInput'),val=inp.value;
+  if(!val.trim())return;
+  if(game.paused)setGamePaused(false);
+  game.shots++;
+  var tgt=null,close=false;
+  game.birds.forEach(function(b){
+    if(b.dead)return;var c=cardById(b.id);if(!c)return;
+    var r=judge(val,sideOf(c,game.dir).a,game.dir==='tp');
+    if(r.ok&&(!tgt||b.x>tgt.x)){tgt=b;close=r.close}
+  });
+  inp.value='';
+  if(!tgt){
+    gameMsg('Missed! “'+val.trim()+'” does not match any word in the sky.','bad');
+    inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake');
+    return;
+  }
+  hitBird(tgt,close);
+}
+function hitBird(b,close){
+  var sky=$('#sky'),c=cardById(b.id);
+  b.dead=true;removeBird(b);
+  var bw=b.el.offsetWidth,bh=b.el.offsetHeight;
+  var burst=document.createElement('div');burst.className='burst';
+  burst.style.transform='translate(0,0)';burst.style.left=(b.x+bw/2)+'px';burst.style.top=(b.y+bh/2)+'px';
+  sky.appendChild(burst);setTimeout(function(){burst.remove()},500);
+  b.el.classList.add('hit');
+  requestAnimationFrame(function(){
+    b.el.classList.add('fall');
+    b.el.style.transform='translate('+(b.x+40)+'px,'+(b.y+sky.clientHeight)+'px) rotate(75deg)';
+  });
+  setTimeout(function(){b.el.remove()},950);
+  var W=sky.clientWidth,early=Math.max(0,1-b.x/W);
+  var pts=10+5*(game.wave-1)+Math.round(10*early);
+  game.score+=pts;game.hits++;game.waveHits++;
+  if(c){
+    applyResult(c,true,!!game.promoted[c.id]);game.promoted[c.id]=1;
+    var sd=sideOf(c,game.dir);
+    gameMsg('+'+pts+(close?(game.dir==='tp'?'  Hit! Check the tones: ':'  Hit! Check the accents: '):'  Hit! ')+sd.p+' → '+sd.a,'ok');
+    if(state.settings.speak)speakCard(c);
+    persist();renderProgress();
+  }
+  if(game.waveHits>=WAVE_SIZE){game.wave++;game.waveHits=0;waveBanner('Wave '+game.wave)}
+  updateHud();
+}
+function endGame(){
+  if(!game||game.phase!=='run')return;
+  if(gameRAF)cancelAnimationFrame(gameRAF);gameRAF=0;
+  var d=deck();
+  game.phase='over';game.newBest=game.score>(d.best||0);
+  if(game.newBest)d.best=game.score;
+  game.birds=[];
+  persist();renderGame();
+}
+function renderGameOver(box){
+  var g=game,acc=g.shots?Math.round(g.hits/g.shots*100):0,d=deck();
+  box.innerHTML=
+    '<div class="panel results"><h2>'+(g.lives<=0?'Game over':'Game ended')+'</h2>'+
+    '<p><span class="score">'+g.score+'<small> points</small></span></p>'+
+    '<p class="lead">'+(g.newBest&&g.score?'New best score for this deck! ':'Best: '+(d.best||0)+'. ')+
+      'You reached wave '+g.wave+' and hit '+pl(g.hits,'word')+' with '+pl(g.shots,'shot')+(g.shots?' ('+acc+'% accuracy)':'')+'.</p>'+
+    (g.escaped.length?'<h3 class="label">Got away</h3><ul class="missed">'+g.escaped.map(function(id){
+      var c=cardById(id);if(!c)return '';var sd=sideOf(c,g.dir);
+      return '<li><span class="p">'+esc(sd.p)+'</span><span>'+esc(sd.a)+'</span>'+(sd.sub?'<span class="g">'+esc(sd.sub)+'</span>':'')+'</li>';
+    }).join('')+'</ul>':'')+
+    '<div class="row-btns"><button class="btn primary" type="button" data-act="startGame">Play again</button>'+
+    '<button class="btn ghost" type="button" data-act="gameHome">Back</button></div></div>';
+}
+document.addEventListener('visibilitychange',function(){if(document.hidden)setGamePaused(true)});
+
 /* ---------- cards tab ---------- */
 function renderCards(){
   var d=deck();
@@ -1132,12 +1349,13 @@ function renderAdmin(){
   $('#deckAdmin').innerHTML=html;
 }
 
-function renderAll(){renderDeckBar();renderProgress();renderStudy();renderTest();renderCards()}
+function renderAll(){renderDeckBar();renderProgress();renderStudy();renderTest();renderGame();renderCards()}
 
 function setTab(name){
   tab=name;
   $$('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===name?'true':'false')});
-  ['study','test','cards'].forEach(function(n){$('#view-'+n).hidden=n!==name});
+  ['study','test','game','cards'].forEach(function(n){$('#view-'+n).hidden=n!==name});
+  if(game&&game.phase==='run'){setGamePaused(name!=='game');if(name==='game')focusSoon($('#gunInput'))}
 }
 
 /* ---------- actions ---------- */
@@ -1175,6 +1393,9 @@ var A={
   pick:function(el){pickOption(+el.dataset.i)},
   retryMissed:function(){var ids=test.results.filter(function(r){return !r.correct}).map(function(r){return r.id});startTest(ids)},
   testHome:function(){test=null;renderTest()},
+  startGame:startGame,
+  endGame:endGame,
+  gameHome:function(){stopGame();renderGame()},
   editCard:function(el){editing=el.dataset.id;confirmCard=null;renderCardList()},
   cancelEdit:function(){editing=null;renderCardList()},
   delCard:function(el){confirmCard=el.dataset.id;editing=null;renderCardList()},
@@ -1216,6 +1437,7 @@ function updateBulkPreview(){
 }
 
 document.addEventListener('click',function(e){
+  if(game&&game.phase==='run'&&e.target.closest('#sky')){setGamePaused(false);focusSoon($('#gunInput'));return}
   var t=e.target.closest('[data-tab]');
   if(t){setTab(t.dataset.tab);return}
   var el=e.target.closest('[data-act]');
@@ -1233,7 +1455,7 @@ document.addEventListener('change',function(e){
   if(k==='inclMastered'||k==='showPinyin'||k==='speak')s[k]=el.checked;
   else if(k==='studyN'||k==='testN')s[k]=el.value==='all'?'all':+el.value;
   else s[k]=el.value;
-  persist();renderStudy();renderTest();
+  persist();renderStudy();renderTest();renderGame();
 });
 
 document.addEventListener('submit',function(e){
@@ -1255,6 +1477,8 @@ document.addEventListener('submit',function(e){
     deck().cards.push(newCard(t,df,pn));
     $('#addTerm').value='';$('#addPy').value='';$('#addDef').value='';
     persist();renderAll();toast('Added “'+t+'”');focusSoon($('#addTerm'));
+  }else if(id==='gunForm'){
+    shoot();
   }else if(id==='answerForm'){
     checkTyped(false);
   }else if(kind==='edit'){
